@@ -7,7 +7,7 @@
   "conflicts": 0,
   "llm": {
     "calls": 104,
-    "cache_hits": 0,
+    "cache_hits": 104,
     "prompt_tokens": 74169,
     "completion_tokens": 49550
   }
