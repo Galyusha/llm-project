@@ -1,0 +1,2 @@
+uv run python -m assistant eval --mode agent
+agent: верных ответов 0.79 (local 0.80, multihop 1.00, global 0.50, tool 0.60, refusal 1.00), выдуманные факты 0.04, вызовов модели на вопрос 5.5

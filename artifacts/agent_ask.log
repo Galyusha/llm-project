@@ -1,0 +1,12 @@
+uv run python -m assistant ask "Ошибка E-17 на AR-210. Какую деталь заказать, есть ли она на складе в Казани и сколько она стоит?" --mode agent
+Деталь, которая заменяет ошибку E-17 на AR-210, — это пусковое реле с артикулом P-1042B.
+
+На складе в Казани есть 3 штуки этой детали.
+
+Цена одной детали — 2630 рублей.
+
+Деталь не снята с производства.
+Источники: bulletin_SB-2025-03.md, manual_AR-210.md, manual_AR-220.md, manual_AR-310.md, manual_AR-320.md, report_R-2025-012.md, report_R-2025-028.md
+  шаг: search_knowledge({"question": "Ошибка E-17 на AR-210, какая деталь заменяет эту ошибку?"}) -> {"answer": "Ошибка E-17 указывает на пусковое реле, а AR-210 неисправен и имеет часть P-1042, которая является пусковым реле. P-1042 заменён на P-1042B. Следовательно, деталь, которая заменяет ошибку E-17 на AR-210, — это P-1042B.\n\nОтвет: P-1042B", "facts": ["P-1042 -REPLACED_BY-> P-1042B", "E-17 -INDICATES-> пусковое реле", "AR-210 -FAILED-> пусковое реле", "AR-210 -HAS_PART-> P-1042", "P-1042 -IS_A-> пусковое реле", "P-1042B -SUPPLIED_BY-> ХолодКомплект"], "sources": ["bulletin_SB-2025-03.md", "manual_AR-210.md", "manual_AR-220.md", "manual_AR-310.md", "manual_AR-320.md", "report_R-2025-012.md", "report_R-2025-028.md"], "refused": false}
+  шаг: check_stock({"part_id": "P-1042B", "warehouse": "Казань"}) -> {"part_id": "P-1042B", "warehouse": "Казань", "qty": 3, "discontinued": false}
+  шаг: get_price({"part_id": "P-1042B"}) -> {"part_id": "P-1042B", "name": "пусковое реле", "price_rub": 2630, "discontinued": false}

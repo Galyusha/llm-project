@@ -1,0 +1,100 @@
+name: agent integration (Ollama + ERP)
+
+on:
+  push:
+    branches: [feat/agent-tools-viktoria]
+    paths:
+      - .github/workflows/agent-integration.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  agent-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.10.8"
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Start Ollama and download models
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_CONTEXT_LENGTH=4096 ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/version
+          ollama pull qwen3:4b-instruct-2507-q4_K_M
+          ollama pull bge-m3
+          ollama list
+
+      - name: Start local ERP
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run uvicorn erp.app:app --host 127.0.0.1 --port 8100 >/tmp/erp.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8100/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8100/health
+
+      - name: Run real agent ask and evaluation
+        shell: bash
+        env:
+          LLM_BASE_URL: http://127.0.0.1:11434/v1
+          LLM_MODEL: qwen3:4b-instruct-2507-q4_K_M
+          EMBED_MODEL: bge-m3
+          ERP_URL: http://127.0.0.1:8100
+          ERP_FAIL_RATE: "0"
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          # Makefile includes .env and overrides exported step variables.
+          sed -i 's|host.docker.internal:11434|127.0.0.1:11434|' .env
+          mkdir -p artifacts
+          make ask MODE=agent RUN="uv run" 2>&1 | tee artifacts/agent_ask.log
+          make eval MODE=agent RUN="uv run" 2>&1 | tee artifacts/agent_eval.log
+          test -s artifacts/eval_agent.json
+
+      - name: Upload logs and report, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-integration-results
+          path: |
+            artifacts/agent_ask.log
+            artifacts/agent_eval.log
+            artifacts/eval_agent.json
+            /tmp/ollama.log
+            /tmp/erp.log
+          if-no-files-found: warn
+
+      - name: Commit actual evaluation results to feature branch
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/eval_agent.json artifacts/agent_ask.log artifacts/agent_eval.log
+          if git diff --cached --quiet; then
+            echo "No new agent artifacts to commit"
+          else
+            git commit -m "test(agent): save real Ollama and ERP evaluation"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
